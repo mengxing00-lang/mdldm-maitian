@@ -24,7 +24,7 @@ function donut(parts) {
     offset += len;
     return node;
   }).join('');
-  const legend = parts.map((part) => `<div class="gy-legend"><i style="background:${esc(part.color)}"></i>${esc(part.name)} ${esc(part.play)} <span class="gy-k">测试夹具</span></div>`).join('');
+  const legend = parts.map((part) => `<div class="gy-legend"><i style="background:${esc(part.color)}"></i>${esc(part.name)} ${esc(part.play)}</div>`).join('');
   return `<div class="gy-donut"><svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="播放总数分布">${arcs}</svg><div>${legend}</div></div>`;
 }
 
@@ -42,26 +42,43 @@ function spark(series) {
 
 function rankRows(platforms, sort) {
   const key = sort === 'fans' ? 'fans' : sort === 'accounts' ? 'accountTotal' : 'play';
-  return [...platforms].sort((a, b) => b[key] - a[key]).map((row, index) => ({ ...row, rank: index + 1 }));
+  const ranked = [...platforms].sort((a, b) => {
+    const av = a[key];
+    const bv = b[key];
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    return bv - av;
+  });
+  let n = 0;
+  return ranked.map((row) => ({ ...row, rank: row[key] == null ? null : ++n }));
 }
 
+function liveMark(value, connected) {
+  if (value == null) return tag(connected ? '未计入' : '未接入', 'wait');
+  return tag('只读', 'ok');
+}
 export function statsPage(O, extra) {
-  const stats = O.stats;
+  const stats = O.stats || {};
+  if (!stats.live) return `${banner()}<div class="h1">数据统计</div><div class="panel gy-empty"><div class="gy-miss">未接入</div><p>没有接到只读采集。</p></div>`;
   const sub = (extra && extra.sub) || '';
   const sort = (extra && extra.stat && extra.stat.sort) || 'play';
-  const cards = stats.cards.map((card) => `<div class="panel gy-stat"><div class="gy-k">${esc(card.label)}</div><b>${esc(card.value)}</b>${card.accountTotal != null ? `<div class="gy-k">账号总数：${esc(card.accountTotal)}</div>` : ''}<div class="gy-k">${tag('测试夹具', 'ex')}</div></div>`).join('');
-  const head = `<div class="gy-stat-head"><div><div class="h1">${esc(stats.title)}</div><p class="lead">汇总示例账号的粉丝、播放总量和新增。不带夹具时这里是「未接入」。没有做官网没写的趋势分析页。</p></div><div class="gy-stat-side"><div class="gy-k">最后更新：${esc(stamp(stats.updatedAt))}</div><button class="btn pri" type="button" data-gy-stats="refresh">刷新数据</button><div class="gy-k">只刷新夹具，不请求平台。</div></div></div>`;
+  const cards = (stats.cards || []).map((card) => `<div class="panel gy-stat"><div class="gy-k">${esc(card.label)}</div><b>${esc(num(card.value))}</b>${card.accountTotal != null ? `<div class="gy-k">账号总数：${esc(card.accountTotal)}</div>` : ''}<div class="gy-k">${liveMark(card.value, stats.connected)}</div></div>`).join('');
+  const head = `<div class="gy-stat-head"><div><div class="h1">${esc(stats.title || '多平台总览')}</div><p class="lead">${stats.connected ? '汇总已登录号的粉丝，以及已登记且已发布作品的播放和互动。没有做趋势分析页。' : '登录并采到数之前，这里保持未接入。夹具里的假播放、假粉丝不会出现在这一页。'}</p></div><div class="gy-stat-side"><div class="gy-k">最后更新：${stats.updatedAt ? esc(stamp(stats.updatedAt)) : '未计入'}</div><button class="btn pri" type="button" data-gy-stats="refresh">刷新数据</button><div class="gy-k">只重读本机已经采到的数，不打开小红书或抖音。</div></div></div>`;
   const tabs = `<div class="gy-sub gy-sub-inline"><a class="${sub !== 'accounts' ? 'on' : ''}" href="#/stats">数据汇总</a><a class="${sub === 'accounts' ? 'on' : ''}" href="#/stats/accounts">按账号</a></div>`;
+  const liveBanner = `<div class="gy-banner">${esc(stats.note || '')}</div>`;
   if (sub === 'accounts') {
-    const rows = stats.accounts.map((account) => `<tr><td>${esc(account.name)} ${tag('示例', 'ex')}</td><td>${esc(account.platformName)}</td><td>${esc(account.fans)}</td><td>${esc(account.fansNew)}</td><td>${esc(num(account.play))}</td><td>${esc(num(account.playNew))}</td></tr>`).join('');
-    return `${banner()}${head}${tabs}<div class="panel"><p class="gy-k">${esc(stats.note)}</p><div class="gy-scroll"><table class="gy-table"><thead><tr><th>账号</th><th>平台</th><th>粉丝总量</th><th>粉丝新增</th><th>播放总量</th><th>播放新增</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    const rows = (stats.accounts || []).map((account) => `<tr><td>${esc(account.platformName)} ${esc(account.name)} ${tag(account.loggedIn ? '已登录' : '未登录', account.loggedIn ? 'ok' : 'wait')}</td><td>${esc(account.platformName)}</td><td>${esc(num(account.fans))}</td><td>${esc(num(account.fansNew))}</td><td>${esc(num(account.play))}</td><td>${esc(num(account.playNew))}</td></tr>`).join('');
+    return `${liveBanner}${head}${tabs}<div class="panel"><div class="gy-scroll"><table class="gy-table"><thead><tr><th>账号</th><th>平台</th><th>粉丝总量</th><th>粉丝新增</th><th>播放总量</th><th>播放新增</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
   }
-  const rows = rankRows(stats.platforms, sort).map((row) => `<tr><td>${esc(row.rank)}</td><td>${esc(row.name)} ${tag('示例', 'ex')}</td><td>${esc(row.accountTotal)}</td><td>${esc(row.play)}</td><td>${esc(row.fans)}</td></tr>`).join('');
+  const rows = rankRows(stats.platforms || [], sort).map((row) => `<tr><td>${row.rank == null ? '未计入' : esc(row.rank)}</td><td>${esc(row.name)}</td><td>${esc(num(row.accountTotal))}</td><td>${esc(num(row.play))}</td><td>${esc(num(row.fans))}</td></tr>`).join('');
   const sortBtn = (id, label) => `<button type="button" class="gy-sort${sort === id ? ' on' : ''}" data-gy-sort="${esc(id)}">${esc(label)}</button>`;
-  return `${banner()}${head}${tabs}<div class="gy-cards">${cards}</div>
+  const known = (stats.platforms || []).filter((row) => row.play != null);
+  const chart = known.length ? donut(known) : '<p>未计入。还没有已登记、已发布并且采到播放的作品。</p>';
+  return `${liveBanner}${head}${tabs}<div class="gy-cards">${cards}</div>
   <div class="gy-split gy-stat-split">
-    <div class="panel"><h3>平台排名</h3><p class="gy-k">平台只含当前示例账号组里的小红书和抖音。${esc(stats.note)}</p><div class="gy-scroll"><table class="gy-table"><thead><tr><th>排名</th><th>平台</th><th>${sortBtn('accounts', '账号总数')}</th><th>${sortBtn('play', '播放总数')}</th><th>${sortBtn('fans', '粉丝总数')}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-    <div class="panel"><h3>播放总数分布</h3>${donut(stats.platforms)}</div>
+    <div class="panel"><h3>平台排名</h3><div class="gy-scroll"><table class="gy-table"><thead><tr><th>排名</th><th>平台</th><th>${sortBtn('accounts', '账号总数')}</th><th>${sortBtn('play', '播放总数')}</th><th>${sortBtn('fans', '粉丝总数')}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="panel"><h3>播放总数分布</h3>${chart}</div>
   </div>`;
 }
 

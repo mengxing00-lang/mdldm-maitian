@@ -3,6 +3,8 @@
 # 不加载作者示例，不接账号，不采集，不发通知，不开隧道。
 # 启动：scripts/phase1-demo.sh
 # 分发演示（仍不接号、不发布；页面会标明测试夹具）：scripts/phase1-demo.sh --fixture
+# 数据统计读本机已采到的数。没登录时显示未接入，不显示夹具假数字。
+# 网页上的「刷新数据」不打开平台。真正只读采集要在登录之后，用隔离目录里的 hub 命令。
 # 然后打开 http://127.0.0.1:8788/?key=guyun
 # 停止：scripts/phase1-stop.sh
 # 清空后重来：先停止，再 scripts/phase1-demo.sh --reset --fixture

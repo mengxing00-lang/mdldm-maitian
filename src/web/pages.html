@@ -299,7 +299,7 @@ document.addEventListener('click', async (e) => {
     if (statsBtn) {
       e.preventDefault(); statsBtn.disabled = true;
       const r = await fetch('/api/guyun/stats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'refresh' }) }), j = await r.json().catch(() => ({}));
-      toast(r.ok && j.delivered === false ? '已刷新夹具。没有请求平台。' : (j.error || '没有刷新'));
+      toast(r.ok && j.delivered === false && j.collected === false ? '已重读本机采集。没有打开平台。' : (j.error || '没有刷新'));
       if (r.ok) await load();
       return;
     }

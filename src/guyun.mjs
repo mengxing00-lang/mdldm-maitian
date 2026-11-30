@@ -14,6 +14,7 @@ if (process.argv.includes('--reset')) fs.rmSync(D, { recursive: true, force: tru
 fs.mkdirSync(PROJ, { recursive: true });
 const cfg = {
   name: '古韵造物', ui: 'guyun', learnLinks: false, demoIsolate: true, fixture, driver: 'direct', keepAlive: [],
+  disabled: ['bilibili', 'channels', 'youtube', 'x', 'instagram', 'zsz'],
   plugin: 'local', pluginDir: path.join(D, 'plugin-disabled'), chromeProfile: path.join(D, 'chrome-profile'),
   web: { port, key: 'guyun', host: '127.0.0.1' }, rootPath: PROJ,
 };
@@ -49,7 +50,6 @@ if (fixture && !db.prepare('SELECT COUNT(*) AS c FROM episodes').get().c) {
   console.log('已写入测试夹具，不是古韵业务');
 }
 if (fixture && !getMeta('guyun.records')) setMeta('guyun.records', JSON.stringify(seedRecords()));
-if (fixture && !getMeta('guyun.statsUpdated')) setMeta('guyun.statsUpdated', '2026-11-27T02:00:00.000Z');
 if (fixture && !getMeta('guyun.monitor')) setMeta('guyun.monitor', JSON.stringify(monitorSeed()));
 
 const { startWeb } = await import('./web.mjs');

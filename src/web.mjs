@@ -10,6 +10,7 @@ import { accessEmail } from './access.mjs';
 import { initLogin, sessionOk, handleLogin } from './login.mjs';
 import { GROUPS, REVIEW, planDistribution, nextReview, seedRecords } from './web/distribute.js';
 import { buildStats, playExtent, monitorSeed, MONITOR_CHANNELS } from './web/stats-fixture.js';
+import { buildLiveStats } from './web/stats-live.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(DIR, '..');
 let W = config.web || { port: 8787, key: '' };
@@ -189,10 +190,19 @@ async function guyunReview(req, res) {
   fs.writeFileSync(path.join(ep.dir, 'publish.json'), JSON.stringify(pj, null, 2));
   return send(res, 200, { ok: true, isolated: true, id: ep.id, review: step.review, reviewCn: step.reviewCn });
 }
+function beijingDay() {
+  return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+}
 function statsView() {
   if (config.ui !== 'guyun') return undefined;
-  if (config.fixture !== true) return { fixture: false };
-  return buildStats(getMeta('guyun.statsUpdated') || '2026-11-27T02:00:00.000Z');
+  const followers = db.prepare("SELECT day, platform, total, gain, loss, source FROM followers WHERE platform IN ('xhs', 'douyin')").all();
+  const metrics = db.prepare("SELECT day, episode_id, platform, views, likes, comments, favorites, shares FROM metrics WHERE platform IN ('xhs', 'douyin')").all();
+  const works = [];
+  for (const ep of episodes()) for (const task of getTasks(ep.id)) if (task.platform === 'xhs' || task.platform === 'douyin') works.push({ id: ep.id, name: ep.name, platform: task.platform, state: task.state });
+  return buildLiveStats({
+    login: { xhs: getMeta('login:xhs') === 'ok', douyin: getMeta('login:douyin') === 'ok' },
+    followers, metrics, works, updatedAt: getMeta('guyun.statsUpdated') || '', today: beijingDay(),
+  });
 }
 function monitorView() {
   if (config.ui !== 'guyun') return undefined;
@@ -212,11 +222,10 @@ async function guyunStats(req, res) {
   if (config.ui !== 'guyun' || !demoIsolated()) return refuseLive(res);
   const body = await readJson(req);
   if (bannedBody(body)) return refuseLive(res);
-  if (config.fixture !== true) return send(res, 403, { error: '没有测试夹具，不能刷新', code: 'no_fixture', isolated: true, delivered: false });
-  if (body.op !== 'refresh') return send(res, 400, { error: '只刷新夹具', isolated: true, delivered: false });
+  if (body.op !== 'refresh') return send(res, 400, { error: '这里只重读本机已经采到的数', isolated: true, delivered: false, collected: false });
   const updatedAt = new Date().toISOString();
   setMeta('guyun.statsUpdated', updatedAt);
-  return send(res, 200, { ok: true, isolated: true, delivered: false, updatedAt, stats: statsView() });
+  return send(res, 200, { ok: true, isolated: true, delivered: false, collected: false, updatedAt, stats: statsView() });
 }
 async function guyunMonitor(req, res) {
   if (config.ui !== 'guyun' || !demoIsolated()) return refuseLive(res);

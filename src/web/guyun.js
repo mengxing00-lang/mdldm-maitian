@@ -42,12 +42,13 @@ function home(O) {
     records: (dist.records || []).length,
   };
   const label = (key, n) => {
+    if (n === 'live') return '已采到';
     if (n === 'demo') return '测试夹具 · 示例';
     if (n) return O.fixture ? `测试夹具 ${n}` : String(n);
     if (O.fixture && key === 'schedule' && approved) return '测试夹具 · 可编排';
     return '未接入';
   };
-  const cards = [['materials', '素材', counts.materials], ['review', '待审核', counts.review], ['schedule', '发布排期', counts.schedule], ['records', '发布记录', counts.records], ['stats', '数据统计', O.fixture && O.stats && O.stats.fixture ? 'demo' : 0], ['monitor', '数据监控', O.fixture && O.monitor && O.monitor.fixture ? 'demo' : 0]];
+  const cards = [['materials', '素材', counts.materials], ['review', '待审核', counts.review], ['schedule', '发布排期', counts.schedule], ['records', '发布记录', counts.records], ['stats', '数据统计', O.stats && O.stats.connected ? 'live' : 0], ['monitor', '数据监控', O.fixture && O.monitor && O.monitor.fixture ? 'demo' : 0]];
   return `${banner(O)}<div class="h1">${esc(O.name || '古韵造物')}</div><p class="lead">账号、素材、经营和集成都还没有真实来源。空的地方写「未接入」，不用 0 代替未知。${O.fixture ? '带「测试夹具」的成片、文案、统计和监控，只用来演示，不会请求平台。' : ''}</p>
   <div class="gy-grid">${cards.map(([k, name, n]) => `<a class="panel gy-card" href="#/${k}"><b>${name}</b><div class="gy-miss">${esc(label(k, n))}</div><div class="gy-k">打开${name}</div></a>`).join('')}</div>
   <div class="gy-grid" style="margin-top:16px">
@@ -156,11 +157,8 @@ function bucket(O, key, q) {
 }
 
 function page(O, key, q, dist, extra) {
-  if (key === 'stats' || key === 'monitor') {
-    const ready = O.fixture && ((key === 'stats' ? O.stats : O.monitor) || {}).fixture;
-    if (!ready) return bucket(O, key, q);
-    return key === 'stats' ? statsPage(O, extra || {}) : monitorPage(O, extra || {});
-  }
+  if (key === 'stats') return O.stats && O.stats.live ? statsPage(O, extra || {}) : bucket(O, key, q);
+  if (key === 'monitor') return O.fixture && O.monitor && O.monitor.fixture ? monitorPage(O, extra || {}) : bucket(O, key, q);
   if (!(O.episodes || []).length || !O.fixture) return bucket(O, key, q);
   if (key === 'materials') return materialsPage(O, q);
   if (key === 'review') return reviewPage(O, q);
